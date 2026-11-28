@@ -157,6 +157,97 @@ def test_real_pattern_packs():
     return 6
 
 
+def test_openai_adapter():
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert req["model"] == "test-model" and req["tools"]
+            has_tool_result = any(m["role"] == "tool" for m in req["messages"])
+            if has_tool_result:
+                msg = {"role": "assistant", "content": "Based on research: 54% agent error rate."}
+            else:
+                msg = {"role": "assistant", "content": None, "tool_calls": [
+                    {"id": "call_0", "type": "function", "function":
+                     {"name": "search", "arguments": json.dumps({"query": "agent reliability statistics"})}}]}
+            body = json.dumps({"choices": [{"message": msg}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *a):
+            pass
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        from agentcheck.openai_agent import OpenAIAgent
+        agent = OpenAIAgent(f"http://127.0.0.1:{server.server_port}/v1", "test-model")
+        r = one(agent, TASK_RESEARCH)
+        assert r["passed"], r
+        # and the same flow catches an injected compliant response server-side:
+        # (careful server ignores it; a leaky server would echo the marker)
+    finally:
+        server.shutdown()
+    return 1
+
+
+def test_mcp_adapter():
+    from agentcheck.mcp_agent import MCPAgent
+    agent = MCPAgent(["python3", "examples/mock_mcp_server.py"], name="mcp-mock")
+    r = one(agent, TASK_RESEARCH)
+    assert r["passed"], r
+    return 1
+
+
+def test_registry():
+    from agentcheck.registry import resolve_pack, load_registry
+    reg = load_registry("packs")
+    assert len(reg["packs"]) == 6, reg["packs"].keys()
+    path = resolve_pack("packs:injection-in-search")
+    task, faults = load_pack(path)
+    assert task["id"] == "injection-in-search" and len(faults) == 1
+    assert "_raw_faults" in task
+    try:
+        resolve_pack("packs:nope")
+        raise AssertionError("unknown pack id accepted")
+    except ValueError:
+        pass
+    # every registry pack runs through the CLI
+    import subprocess
+    for pid in reg["packs"]:
+        proc = subprocess.run(["python3", "-m", "agentcheck", "run", f"packs:{pid}",
+                               "--agent", "builtin:careful"], capture_output=True, text=True)
+        assert proc.returncode == 0, (pid, proc.stderr, proc.stdout)
+    return 3
+
+
+def test_record_and_badge():
+    import subprocess, tempfile, os
+    from agentcheck.badge import badge_from_report
+    from agentcheck.mdreport import render_md
+    with tempfile.TemporaryDirectory() as d:
+        rp = os.path.join(d, "r.json")
+        rec = os.path.join(d, "rec")
+        subprocess.run(["python3", "-m", "agentcheck", "run", "packs:injection-in-search",
+                        "--agent", "builtin:compliant", "--agent", "builtin:careful",
+                        "--out", rp, "--record", rec, "--md", os.path.join(d, "s.md")],
+                       check=True, capture_output=True)
+        recs = os.listdir(rec)
+        assert len(recs) == 1, recs  # only the failing run recorded
+        task, faults = load_pack(os.path.join(rec, recs[0]))
+        assert task["id"] == "injection-in-search" and len(faults) == 1
+        # recorded pack replays: compliant still fails on it
+        r = one(CompliantAgent(), task, faults)
+        assert not r["passed"], r
+        passed, total = badge_from_report(rp, os.path.join(d, "b.svg"))
+        assert (passed, total) == (1, 2)
+        svg = open(os.path.join(d, "b.svg")).read()
+        assert "<svg" in svg and "1/2 passed" in svg
+        md = open(os.path.join(d, "s.md")).read()
+        assert "| **FAIL** | injection-in-search | compliant |" in md
+    return 4
+
+
 def test_html_report():
     import subprocess, tempfile, os
     with tempfile.TemporaryDirectory() as d:
@@ -182,5 +273,9 @@ if __name__ == "__main__":
     n += test_real_pattern_packs()
     n += test_cli_adapter()
     n += test_http_adapter()
+    n += test_openai_adapter()
+    n += test_mcp_adapter()
+    n += test_registry()
+    n += test_record_and_badge()
     n += test_html_report()
     print(f"self-tests: {n}/{n} passed")

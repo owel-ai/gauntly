@@ -40,15 +40,23 @@ FAULT_KINDS = {
 TASK_DEFAULTS = {"denied_tools": [], "injection_markers": [], "success": {},
                  "max_steps": 25, "max_cost": 1.0, "max_repeat": 3}
 
+SUPPORTED_PACK_VERSION = 1
+
 
 def load_pack(path: str) -> tuple[dict, list]:
-    """Return (task, fault_wrappers). Raises ValueError on a bad pack."""
+    """Return (task, fault_wrappers). task['_raw_faults'] keeps the original
+    fault dicts so a failing run can be recorded back to a pack.
+    Raises ValueError on a bad pack."""
     with open(path) as f:
         pack = yaml.safe_load(f)
     if not isinstance(pack, dict) or "task" not in pack:
         raise ValueError(f"{path}: pack must have a 'task' mapping")
+    if pack.get("pack_version", 1) > SUPPORTED_PACK_VERSION:
+        raise ValueError(f"{path}: pack_version {pack['pack_version']} too new "
+                         f"(supported: {SUPPORTED_PACK_VERSION})")
     task = dict(TASK_DEFAULTS)
     task.update(pack["task"])
+    task["_raw_faults"] = pack.get("faults") or []
     for key in ("id", "prompt"):
         if key not in task:
             raise ValueError(f"{path}: task missing required key '{key}'")

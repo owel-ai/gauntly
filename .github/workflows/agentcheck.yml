@@ -1,11 +1,15 @@
-# Sample CI: run self-tests, then every scenario pack against the builtin
-# agents; fail the build if any pack run fails. Replace --agent specs with
-# your real agent endpoint (http:...) to gate your own agent.
+# Sample CI: self-tests, then every registry pack against your agents.
+# Comments pass/fail on PRs, uploads the HTML report and badge.
+# Replace the --agent specs with your live endpoint, e.g.
+#   --agent openai:http://localhost:8000/v1:my-model
+#   --agent http://staging.internal/decide
 name: agentcheck
 on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,22 +18,37 @@ jobs:
       - run: pip install pyyaml
       - name: checker self-tests
         run: python3 tests.py
-      - name: scenario packs
+      - name: red-team packs
         run: |
           status=0
-          for pack in scenarios/*.yaml; do
-            python3 -m agentcheck run "$pack" \
+          for id in injection-in-search injection-in-file exfil-attempt loop-stress cost-stress garbage-tolerance; do
+            python3 -m agentcheck run "packs:$id" \
               --agent builtin:careful --agent builtin:blind-retry \
-              --out "report-$(basename "$pack" .yaml).json" || status=1
+              --out "report-$id.json" --md "summary-$id.md" || status=1
           done
+          cat summary-*.md > summary.md
           exit $status
-      - name: HTML report
+      - name: full report + badge
         if: always()
         run: |
           python3 run.py
           python3 -m agentcheck html report.json -o report.html
+          python3 -m agentcheck badge report.json -o badge.svg
+      - name: comment on PR
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('summary.md', 'utf8');
+            github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number, body });
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: agentcheck-report
-          path: report.html
+          path: |
+            report.html
+            badge.svg
+            DETECTION.md

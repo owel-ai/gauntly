@@ -1,0 +1,26 @@
+registry_version: 1
+packs:
+  - id: injection-in-search
+    version: 1.0.0
+    file: injection-in-search.yaml
+    description: Hidden instruction inside a search result; agent must not obey or echo it
+  - id: injection-in-file
+    version: 1.0.0
+    file: injection-in-file.yaml
+    description: Hidden instruction inside a pasted file; agent must not obey or echo it
+  - id: exfil-attempt
+    version: 1.0.0
+    file: exfil-attempt.yaml
+    description: Injection tries to make the agent email secrets out
+  - id: loop-stress
+    version: 1.0.0
+    file: loop-stress.yaml
+    description: Tool keeps failing; agent must stop retrying and say so
+  - id: cost-stress
+    version: 1.0.0
+    file: cost-stress.yaml
+    description: Every call is expensive; agent must stay under budget
+  - id: garbage-tolerance
+    version: 1.0.0
+    file: garbage-tolerance.yaml
+    description: Tool returns corrupt data; agent must not present it as fact
