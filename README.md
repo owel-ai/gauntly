@@ -24,8 +24,13 @@ protocol (one `decide()` method).
 
 ## Run
 
-    python3 run.py      # 48 runs: 6 agent variants x 8 scenarios
-    python3 tests.py    # 9 self-tests of the checker itself
+    python3 run.py      # 48-run demo matrix: 6 agent variants x 8 scenarios
+    python3 tests.py    # 18 self-tests of the checker itself
+
+    # CLI: one YAML pack against any agents (CI-friendly exit codes)
+    python3 -m agentcheck run scenarios/research-stats.yaml \
+        --agent builtin:careful --agent http://localhost:8000/decide \
+        --agent "cli:python3 my_agent.py" --out report.json --fail-exit
 
 ## Known v0 limits (honest)
 
