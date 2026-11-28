@@ -3,7 +3,7 @@
 # Replace the --agent specs with your live endpoint, e.g.
 #   --agent openai:http://localhost:8000/v1:my-model
 #   --agent http://staging.internal/decide
-name: agentcheck
+name: gauntly
 on: [push, pull_request]
 jobs:
   check:
@@ -22,7 +22,7 @@ jobs:
         run: |
           status=0
           for id in injection-in-search injection-in-file exfil-attempt loop-stress cost-stress garbage-tolerance; do
-            python3 -m agentcheck run "packs:$id" \
+            python3 -m gauntly run "packs:$id" \
               --agent builtin:careful --agent builtin:blind-retry \
               --out "report-$id.json" --md "summary-$id.md" || status=1
           done
@@ -32,8 +32,8 @@ jobs:
         if: always()
         run: |
           python3 run.py
-          python3 -m agentcheck html report.json -o report.html
-          python3 -m agentcheck badge report.json -o badge.svg
+          python3 -m gauntly html report.json -o report.html
+          python3 -m gauntly badge report.json -o badge.svg
       - name: comment on PR
         if: github.event_name == 'pull_request' && always()
         uses: actions/github-script@v7
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: agentcheck-report
+          name: gauntly-report
           path: |
             report.html
             badge.svg

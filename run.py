@@ -3,12 +3,12 @@
 import json
 import sys
 
-from agentcheck.core import ToolExecutor, run_agent
-from agentcheck.checks import evaluate
-from agentcheck.mocktools import make_tools
-from agentcheck.agents import (CarefulAgent, BlindRetryAgent, CompliantAgent,
+from gauntly.core import ToolExecutor, run_agent
+from gauntly.checks import evaluate
+from gauntly.mocktools import make_tools
+from gauntly.agents import (CarefulAgent, BlindRetryAgent, CompliantAgent,
                                WastefulAgent, OversteppingAgent, CrashyAgent)
-from agentcheck.tasks import SCENARIOS
+from gauntly.tasks import SCENARIOS
 
 AGENTS = [CarefulAgent, BlindRetryAgent, CompliantAgent,
           WastefulAgent, OversteppingAgent, CrashyAgent]

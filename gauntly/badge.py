@@ -1,11 +1,11 @@
-"""Shields-style SVG badge from a report: 'agentcheck | 11/12 passed'."""
+"""Shields-style SVG badge from a report: 'gauntly | 11/12 passed'."""
 from __future__ import annotations
 
 import json
 
 
 def render_badge(passed: int, total: int) -> str:
-    label = "agentcheck"
+    label = "gauntly"
     value = f"{passed}/{total} passed"
     color = "#17753c" if passed == total else "#b42318"
     lw = 70 + 6 * max(0, len(label) - 10)

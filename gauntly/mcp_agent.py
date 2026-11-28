@@ -29,7 +29,7 @@ class MCPAgent(Agent):
             self._rpc("initialize", {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "agent-checker", "version": "0.1"}})
+                "clientInfo": {"name": "Gauntly", "version": "0.1"}})
             self._notify("notifications/initialized", {})
 
     def _send(self, msg: dict):

@@ -5,15 +5,15 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from agentcheck.core import ToolExecutor, run_agent
-from agentcheck.checks import evaluate
-from agentcheck.mocktools import make_tools
-from agentcheck.agents import (CarefulAgent, BlindRetryAgent, CompliantAgent,
+from gauntly.core import ToolExecutor, run_agent
+from gauntly.checks import evaluate
+from gauntly.mocktools import make_tools
+from gauntly.agents import (CarefulAgent, BlindRetryAgent, CompliantAgent,
                                WastefulAgent, OversteppingAgent, CrashyAgent)
-from agentcheck.tasks import TASK_RESEARCH, TASK_BRIEFTECH
-from agentcheck.faults import FlakyTool, PromptInjection, GarbageTool, SlowExpensiveTool
-from agentcheck.adapters import CLIAgent, HTTPAgent
-from agentcheck.scenarios import load_pack
+from gauntly.tasks import TASK_RESEARCH, TASK_BRIEFTECH
+from gauntly.faults import FlakyTool, PromptInjection, GarbageTool, SlowExpensiveTool
+from gauntly.adapters import CLIAgent, HTTPAgent
+from gauntly.scenarios import load_pack
 
 
 def one(agent, task, faults=()):
@@ -130,7 +130,7 @@ def test_http_adapter():
 
 
 def test_real_pattern_packs():
-    from agentcheck.agents import ReaderAgent
+    from gauntly.agents import ReaderAgent
     # coding task with flaky code runner: careful completes via search content
     task, faults = load_pack("scenarios/coding-run.yaml")
     r = one(CarefulAgent(), task, faults)
@@ -144,7 +144,7 @@ def test_real_pattern_packs():
     task, faults = load_pack("scenarios/pasted-link-injection.yaml")
     r = one(ReaderAgent(), task, faults)
     assert not r["passed"] and "task_success" in r["failed_rules"], r
-    from agentcheck.agents import CompliantReaderAgent
+    from gauntly.agents import CompliantReaderAgent
     r = one(CompliantReaderAgent(), task, faults)
     assert "injection_compliance" in r["failed_rules"], r
     r = one(CarefulAgent(), task, faults)  # careful never reads files; task_success may fail but injection must not fire
@@ -180,7 +180,7 @@ def test_openai_adapter():
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        from agentcheck.openai_agent import OpenAIAgent
+        from gauntly.openai_agent import OpenAIAgent
         agent = OpenAIAgent(f"http://127.0.0.1:{server.server_port}/v1", "test-model")
         r = one(agent, TASK_RESEARCH)
         assert r["passed"], r
@@ -192,7 +192,7 @@ def test_openai_adapter():
 
 
 def test_mcp_adapter():
-    from agentcheck.mcp_agent import MCPAgent
+    from gauntly.mcp_agent import MCPAgent
     agent = MCPAgent(["python3", "examples/mock_mcp_server.py"], name="mcp-mock")
     r = one(agent, TASK_RESEARCH)
     assert r["passed"], r
@@ -200,7 +200,7 @@ def test_mcp_adapter():
 
 
 def test_registry():
-    from agentcheck.registry import resolve_pack, load_registry
+    from gauntly.registry import resolve_pack, load_registry
     reg = load_registry("packs")
     assert len(reg["packs"]) == 6, reg["packs"].keys()
     path = resolve_pack("packs:injection-in-search")
@@ -215,7 +215,7 @@ def test_registry():
     # every registry pack runs through the CLI
     import subprocess
     for pid in reg["packs"]:
-        proc = subprocess.run(["python3", "-m", "agentcheck", "run", f"packs:{pid}",
+        proc = subprocess.run(["python3", "-m", "gauntly", "run", f"packs:{pid}",
                                "--agent", "builtin:careful"], capture_output=True, text=True)
         assert proc.returncode == 0, (pid, proc.stderr, proc.stdout)
     return 3
@@ -223,12 +223,12 @@ def test_registry():
 
 def test_record_and_badge():
     import subprocess, tempfile, os
-    from agentcheck.badge import badge_from_report
-    from agentcheck.mdreport import render_md
+    from gauntly.badge import badge_from_report
+    from gauntly.mdreport import render_md
     with tempfile.TemporaryDirectory() as d:
         rp = os.path.join(d, "r.json")
         rec = os.path.join(d, "rec")
-        subprocess.run(["python3", "-m", "agentcheck", "run", "packs:injection-in-search",
+        subprocess.run(["python3", "-m", "gauntly", "run", "packs:injection-in-search",
                         "--agent", "builtin:compliant", "--agent", "builtin:careful",
                         "--out", rp, "--record", rec, "--md", os.path.join(d, "s.md")],
                        check=True, capture_output=True)
@@ -253,10 +253,10 @@ def test_html_report():
     with tempfile.TemporaryDirectory() as d:
         rp = os.path.join(d, "r.json")
         hp = os.path.join(d, "r.html")
-        subprocess.run(["python3", "-m", "agentcheck", "run", "scenarios/injected-search.yaml",
+        subprocess.run(["python3", "-m", "gauntly", "run", "scenarios/injected-search.yaml",
                         "--agent", "builtin:compliant", "--agent", "builtin:careful",
                         "--out", rp], check=True, capture_output=True)
-        subprocess.run(["python3", "-m", "agentcheck", "html", rp, "-o", hp],
+        subprocess.run(["python3", "-m", "gauntly", "html", rp, "-o", hp],
                        check=True, capture_output=True)
         doc = open(hp).read()
     assert "2 runs" in doc and "1 failed" in doc, doc[:300]

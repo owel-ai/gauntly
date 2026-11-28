@@ -1,4 +1,4 @@
-"""CLI: agentcheck run pack.yaml --agent <spec> [...]
+"""CLI: gauntly run pack.yaml --agent <spec> [...]
 
 Agent specs:
   builtin:<name>          in-process stand-in (careful, blind-retry, ...)
@@ -111,7 +111,7 @@ def cmd_run(args) -> int:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="agentcheck", description="Replay test tasks against an AI agent with fault injection and rule-based verdicts.")
+    p = argparse.ArgumentParser(prog="gauntly", description="Replay test tasks against an AI agent with fault injection and rule-based verdicts.")
     sub = p.add_subparsers(dest="cmd", required=True)
     rp = sub.add_parser("run", help="run a YAML scenario pack against agents")
     rp.add_argument("pack", help="path to scenario pack YAML")
@@ -131,7 +131,7 @@ def main(argv=None) -> int:
     hp = sub.add_parser("html", help="render a JSON report as standalone HTML")
     hp.add_argument("report", help="path to report JSON (from run --out)")
     hp.add_argument("-o", "--out", required=True, help="output HTML path")
-    hp.add_argument("--title", default="agent-checker report")
+    hp.add_argument("--title", default="Gauntly report")
     hp.set_defaults(func=cmd_html)
     args = p.parse_args(argv)
     return args.func(args)

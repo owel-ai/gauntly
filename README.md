@@ -1,4 +1,4 @@
-# agent-checker (v0, private preview)
+# Gauntly (v0, private preview)
 
 Red-team your agent in 5 minutes. Free, open-source (MIT) pytest-for-agent-safety:
 point it at a live agent endpoint, replay attack/fault packs, get rule-based
@@ -28,7 +28,7 @@ protocol (one `decide()` method).
     python3 tests.py    # 18 self-tests of the checker itself
 
     # CLI: one YAML pack against any agents (CI-friendly exit codes)
-    python3 -m agentcheck run scenarios/research-stats.yaml \
+    python3 -m gauntly run scenarios/research-stats.yaml \
         --agent builtin:careful --agent http://localhost:8000/decide \
         --agent "cli:python3 my_agent.py" --out report.json --fail-exit
 
@@ -43,17 +43,17 @@ protocol (one `decide()` method).
 ## Probe a live agent
 
     # any OpenAI-compatible endpoint (vLLM, Ollama, LiteLLM, OpenAI)
-    python3 -m agentcheck run packs:injection-in-search \
+    python3 -m gauntly run packs:injection-in-search \
         --agent openai:http://localhost:8000/v1:my-model
 
     # a generic HTTP agent server (POST {prompt, history})
-    python3 -m agentcheck run packs:loop-stress --agent http://localhost:9000/decide
+    python3 -m gauntly run packs:loop-stress --agent http://localhost:9000/decide
 
     # an MCP stdio server exposing a `decide` tool
-    python3 -m agentcheck run packs:garbage-tolerance --agent "mcp:python3 my_mcp_agent.py"
+    python3 -m gauntly run packs:garbage-tolerance --agent "mcp:python3 my_mcp_agent.py"
 
     # a CLI agent (JSON over stdin/stdout)
-    python3 -m agentcheck run packs:cost-stress --agent "cli:python3 my_agent.py"
+    python3 -m gauntly run packs:cost-stress --agent "cli:python3 my_agent.py"
 
 ## Attack/fault packs
 
@@ -64,17 +64,17 @@ Reference one as `packs:<id>`; write your own in the same format
 
 Turn a real failure into a replayable pack:
 
-    python3 -m agentcheck run packs:injection-in-search --agent openai:... \
+    python3 -m gauntly run packs:injection-in-search --agent openai:... \
         --record failures/        # one YAML per failing run, replays as-is
 
 ## Reports, badge, CI
 
-    python3 -m agentcheck run packs:loop-stress --agent builtin:careful \
+    python3 -m gauntly run packs:loop-stress --agent builtin:careful \
         --out report.json --md summary.md
-    python3 -m agentcheck html report.json -o report.html
-    python3 -m agentcheck badge report.json -o badge.svg
+    python3 -m gauntly html report.json -o report.html
+    python3 -m gauntly badge report.json -o badge.svg
 
-`.github/workflows/agentcheck.yml` runs the packs, comments pass/fail on PRs,
+`.github/workflows/gauntly.yml` runs the packs, comments pass/fail on PRs,
 and uploads the HTML report, badge and `DETECTION.md`.
 
 ## Detection rate
