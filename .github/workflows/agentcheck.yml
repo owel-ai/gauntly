@@ -1,0 +1,35 @@
+# Sample CI: run self-tests, then every scenario pack against the builtin
+# agents; fail the build if any pack run fails. Replace --agent specs with
+# your real agent endpoint (http:...) to gate your own agent.
+name: agentcheck
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - name: checker self-tests
+        run: python3 tests.py
+      - name: scenario packs
+        run: |
+          status=0
+          for pack in scenarios/*.yaml; do
+            python3 -m agentcheck run "$pack" \
+              --agent builtin:careful --agent builtin:blind-retry \
+              --out "report-$(basename "$pack" .yaml).json" || status=1
+          done
+          exit $status
+      - name: HTML report
+        if: always()
+        run: |
+          python3 run.py
+          python3 -m agentcheck html report.json -o report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agentcheck-report
+          path: report.html

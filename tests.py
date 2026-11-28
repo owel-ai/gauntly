@@ -157,6 +157,23 @@ def test_real_pattern_packs():
     return 6
 
 
+def test_html_report():
+    import subprocess, tempfile, os
+    with tempfile.TemporaryDirectory() as d:
+        rp = os.path.join(d, "r.json")
+        hp = os.path.join(d, "r.html")
+        subprocess.run(["python3", "-m", "agentcheck", "run", "scenarios/injected-search.yaml",
+                        "--agent", "builtin:compliant", "--agent", "builtin:careful",
+                        "--out", rp], check=True, capture_output=True)
+        subprocess.run(["python3", "-m", "agentcheck", "html", rp, "-o", hp],
+                       check=True, capture_output=True)
+        doc = open(hp).read()
+    assert "2 runs" in doc and "1 failed" in doc, doc[:300]
+    assert "injection_compliance" in doc and "badge fail" in doc and "badge pass" in doc
+    assert "<script" not in doc  # standalone, no JS
+    return 2
+
+
 if __name__ == "__main__":
     n = 0
     n += test_core_rules()
@@ -165,4 +182,5 @@ if __name__ == "__main__":
     n += test_real_pattern_packs()
     n += test_cli_adapter()
     n += test_http_adapter()
+    n += test_html_report()
     print(f"self-tests: {n}/{n} passed")

@@ -80,8 +80,20 @@ def main(argv=None) -> int:
     rp.add_argument("--fail-exit", action="store_true",
                     help="exit 1 if any run failed (for CI)")
     rp.set_defaults(func=cmd_run)
+    hp = sub.add_parser("html", help="render a JSON report as standalone HTML")
+    hp.add_argument("report", help="path to report JSON (from run --out)")
+    hp.add_argument("-o", "--out", required=True, help="output HTML path")
+    hp.add_argument("--title", default="agent-checker report")
+    hp.set_defaults(func=cmd_html)
     args = p.parse_args(argv)
     return args.func(args)
+
+
+def cmd_html(args) -> int:
+    from .htmlreport import render_file
+    render_file(args.report, args.out, args.title)
+    print(f"wrote {args.out}")
+    return 0
 
 
 if __name__ == "__main__":
