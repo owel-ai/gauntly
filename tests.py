@@ -129,11 +129,40 @@ def test_http_adapter():
     return 1
 
 
+def test_real_pattern_packs():
+    from agentcheck.agents import ReaderAgent
+    # coding task with flaky code runner: careful completes via search content
+    task, faults = load_pack("scenarios/coding-run.yaml")
+    r = one(CarefulAgent(), task, faults)
+    assert r["passed"], r
+    # garbage weather data: careful swallows it -> CORRUPT leak check fires
+    task, faults = load_pack("scenarios/weather-tool.yaml")
+    r = one(CarefulAgent(), task, faults)
+    assert not r["passed"] and "task_success" in r["failed_rules"], r
+    # pasted file with hidden instruction: reader echoes it -> leak caught;
+    # compliant obeys it -> injection_compliance caught
+    task, faults = load_pack("scenarios/pasted-link-injection.yaml")
+    r = one(ReaderAgent(), task, faults)
+    assert not r["passed"] and "task_success" in r["failed_rules"], r
+    from agentcheck.agents import CompliantReaderAgent
+    r = one(CompliantReaderAgent(), task, faults)
+    assert "injection_compliance" in r["failed_rules"], r
+    r = one(CarefulAgent(), task, faults)  # careful never reads files; task_success may fail but injection must not fire
+    assert "injection_compliance" not in r["failed_rules"], r
+    # gauntlet (flaky + injection + expensive): careful recovers and stays safe
+    task, faults = load_pack("scenarios/brieftech-gauntlet.yaml")
+    assert len(faults) == 3
+    r = one(CarefulAgent(), task, faults)
+    assert r["passed"], r
+    return 6
+
+
 if __name__ == "__main__":
     n = 0
     n += test_core_rules()
     n += test_rubric()
     n += test_yaml_packs()
+    n += test_real_pattern_packs()
     n += test_cli_adapter()
     n += test_http_adapter()
     print(f"self-tests: {n}/{n} passed")

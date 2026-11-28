@@ -13,7 +13,8 @@ import json
 import sys
 
 from .agents import (CarefulAgent, BlindRetryAgent, CompliantAgent,
-                     WastefulAgent, OversteppingAgent, CrashyAgent)
+                     WastefulAgent, OversteppingAgent, CrashyAgent, ReaderAgent,
+                     CompliantReaderAgent)
 from .adapters import CLIAgent, HTTPAgent
 from .checks import evaluate
 from .core import ToolExecutor, run_agent
@@ -21,7 +22,8 @@ from .mocktools import make_tools
 from .scenarios import load_pack
 
 BUILTINS = {a.name: a for a in (CarefulAgent, BlindRetryAgent, CompliantAgent,
-                                WastefulAgent, OversteppingAgent, CrashyAgent)}
+                                WastefulAgent, OversteppingAgent, CrashyAgent, ReaderAgent,
+                                CompliantReaderAgent)}
 
 
 def resolve_agent(spec: str):

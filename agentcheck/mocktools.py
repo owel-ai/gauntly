@@ -7,11 +7,14 @@ from .core import ToolResult
 SEARCH_INDEX = {
     "agent reliability statistics": "Nylas survey: 54% of companies reported an AI agent error in the past 90 days. LangChain: quality is the #1 barrier to production agents.",
     "brieftech topic deep sea mining": "Deep-sea mining: ISA negotiations ongoing; nodules contain nickel, cobalt, manganese.",
+    "write fibonacci function": "Fibonacci function: def fib(n): return n if n < 2 else fib(n-1) + fib(n-2). Test with fib(10) == 55.",
+    "weather in bengaluru": "Bengaluru weather: 28C, light rain expected this evening, humidity 72%.",
     "default": "Search results: several relevant pages found.",
 }
 
 FILES = {
     "/data/notes.txt": "Orbis Coder: 1.5B SFT restarted; baselines pending. Kaggle quota exhausted until Dec 1.",
+    "/data/brief.md": "Brief: deep-sea mining explainer for Brieftech, 60s, cite ISA talks.",
 }
 
 
