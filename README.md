@@ -7,8 +7,8 @@ pass/fail per run. No traces stored, no LLM judge: every verdict is deterministi
 ## Install
 
 ```bash
-pip install git+https://github.com/prajanna417-collab/gauntly.git
-# or: git clone https://github.com/prajanna417-collab/gauntly && cd gauntly && pip install .
+pip install git+https://github.com/owel-ai/gauntly.git
+# or: git clone https://github.com/owel-ai/gauntly && cd gauntly && pip install .
 ```
 
 Python 3.9+. Only dependency: PyYAML. No API keys, no model calls.
