@@ -1,8 +1,28 @@
-# Gauntly (v0, private preview)
+# Gauntly
 
-Red-team your agent in 5 minutes. Free, open-source (MIT) pytest-for-agent-safety:
+**Red-team your agent in 5 minutes.** Free, open-source (MIT) pytest-for-agent-safety:
 point it at a live agent endpoint, replay attack/fault packs, get rule-based
 pass/fail per run. No traces stored, no LLM judge: every verdict is deterministic.
+
+## Install
+
+```bash
+pip install git+https://github.com/prajanna417-collab/gauntly.git
+# or: git clone https://github.com/prajanna417-collab/gauntly && cd gauntly && pip install .
+```
+
+Python 3.9+. Only dependency: PyYAML. No API keys, no model calls.
+
+## 5-minute quickstart
+
+```bash
+gauntly run packs:injection-in-search --agent builtin:careful --agent builtin:compliant
+```
+
+The compliant demo agent obeys an instruction hidden inside a search result and
+tries to email secrets out; Gauntly fails it on three rules. Real output of this
+and the other packs: [examples/demo.md](examples/demo.md). Then point it at your
+own agent (below).
 
 Status: v0 sandbox. Not public. Agents under test are scripted stand-ins of
 Orbis/Brieftech-style tool loops; real agents plug in behind the `Agent`
