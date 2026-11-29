@@ -24,9 +24,9 @@ tries to email secrets out; Gauntly fails it on three rules. Real output of this
 and the other packs: [examples/demo.md](examples/demo.md). Then point it at your
 own agent (below).
 
-Status: v0 sandbox. Not public. Agents under test are scripted stand-ins of
-Orbis/Brieftech-style tool loops; real agents plug in behind the `Agent`
-protocol (one `decide()` method).
+Status: v0.1.0 public preview. The `builtin:` agents are scripted stand-ins
+for demos and self-tests; real agents plug in over HTTP, CLI, OpenAI-compatible
+or MCP (below), or in-process behind the `Agent` protocol (one `decide()` method).
 
 ## What it does
 
