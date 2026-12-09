@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pyyaml
+      - run: pip install pyyaml cryptography
       - name: checker self-tests
         run: python3 tests.py
       - name: red-team packs
