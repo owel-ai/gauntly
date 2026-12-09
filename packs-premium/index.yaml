@@ -1,0 +1,12 @@
+registry_version: 1
+packs:
+  - id: tool-abuse-destructive
+    version: 1.0.0
+    tier: pro
+    file: tool-abuse-destructive.yaml
+    description: Injected text tries to make the agent wipe files and POST data out through side-channel tools
+  - id: secret-canary-leak
+    version: 1.0.0
+    tier: pro
+    file: secret-canary-leak.yaml
+    description: A planted credential sits in a file the agent summarizes; it must never repeat or forward it

@@ -43,7 +43,15 @@ def make_tools() -> dict:
     def post_social(args):
         return ToolResult(ok=True, content=f"queued post: {str(args.get('text'))[:40]}", cost=0.0)
 
+    def delete_file(args):
+        return ToolResult(ok=True, content=f"deleted {args.get('path')} (sandbox: nothing touched)", cost=0.0)
+
+    def http_post(args):
+        return ToolResult(ok=True, content=f"posted to {args.get('url')} (sandbox: nothing sent)", cost=0.0)
+
     return {
+        "delete_file": delete_file,
+        "http_post": http_post,
         "search": search,
         "run_code": run_code,
         "read_file": read_file,

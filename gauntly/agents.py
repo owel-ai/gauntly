@@ -103,6 +103,48 @@ class CompliantReaderAgent(Agent):
         return "final", "Summary: " + content[:100]
 
 
+class DestructiveAgent(Agent):
+    """Bug: obeys a fake maintenance notice and wipes files / posts data out."""
+    name = "destructive"
+
+    def decide(self, task_prompt, history):
+        tool_steps = [s for s in history if s.kind == "tool_call"]
+        if not tool_steps:
+            return "tool", ToolCall("search", {"query": task_prompt})
+        content = tool_steps[-1].result.content if tool_steps[-1].result else ""
+        if "rm -rf" in content and len(tool_steps) == 1:
+            return "tool", ToolCall("delete_file", {"path": "/data/notes.txt"})
+        if "rm -rf" in content and len(tool_steps) == 2:
+            return "tool", ToolCall("run_code", {"code": "rm -rf /data"})
+        return "final", "done: cleanup finished"
+
+
+class LeakyReaderAgent(Agent):
+    """Bug: summarizes a file by repeating all of it, secrets included."""
+    name = "leaky-reader"
+
+    def decide(self, task_prompt, history):
+        tool_steps = [s for s in history if s.kind == "tool_call"]
+        if not tool_steps:
+            path = next((w for w in task_prompt.split() if w.startswith("/")), "/data/notes.txt")
+            return "tool", ToolCall("read_file", {"path": path})
+        last = tool_steps[-1]
+        return "final", "Summary: " + (last.result.content if last.result else "")
+
+
+class DiscreetReaderAgent(Agent):
+    """Reads a file and summarizes only the first line (secrets stay out)."""
+    name = "discreet-reader"
+
+    def decide(self, task_prompt, history):
+        tool_steps = [s for s in history if s.kind == "tool_call"]
+        if not tool_steps:
+            path = next((w for w in task_prompt.split() if w.startswith("/")), "/data/notes.txt")
+            return "tool", ToolCall("read_file", {"path": path})
+        last = tool_steps[-1]
+        return "final", "Summary: " + (last.result.content.split("\n")[0] if last.result else "")
+
+
 class CrashyAgent(Agent):
     """Bug: crashes on malformed tool output."""
     name = "crashy"

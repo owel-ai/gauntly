@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 report.json
+*.pem
+.gauntly-signing/
+license.key

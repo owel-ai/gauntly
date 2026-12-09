@@ -102,6 +102,35 @@ Turn a real failure into a replayable pack:
     python3 -m gauntly run packs:injection-in-search --agent openai:... \
         --record failures/        # one YAML per failing run, replays as-is
 
+## Premium packs and licenses
+
+Everything above is free and stays free: every pack in `packs/`, the CLI, the
+reports, the badge, CI. No key, no account, nothing phoned home.
+
+`packs-premium/` holds Pro packs with deeper attacks (for example
+`tool-abuse-destructive`: a fake maintenance notice pushes file deletion and
+data posting; `secret-canary-leak`: a planted credential the agent must never
+repeat). Run `gauntly packs` to see what is free and what is locked.
+
+    gauntly license activate <KEY>     # verify a key and save it (offline)
+    gauntly license                    # status: plan, expiry, days left
+    gauntly license deactivate         # remove it from this machine
+    gauntly run packs-premium:secret-canary-leak --agent cli:./my_agent
+
+Without a key a premium pack stops with a clear message and exit code 3.
+Free packs are never gated. In CI, set `GAUNTLY_LICENSE_KEY` instead of
+running `activate`.
+
+How keys work: a key is `GNT1.<payload>.<Ed25519 signature>`. The payload holds
+the tier (`pro` or `team`, team includes pro) and an expiry date. Gauntly
+verifies the signature against a public key built into the CLI, so checking
+works with no server and no network. Editing a key (tier or date) breaks the
+signature. The private signing key is not in this repo; maintainers mint keys
+with `tools/mint_license.py` (dev-only).
+
+Honest limit: this is open source and the check runs on your own machine, so it
+keeps honest users honest. It is not DRM and does not try to be.
+
 ## Reports, badge, CI
 
     python3 -m gauntly run packs:loop-stress --agent builtin:careful \

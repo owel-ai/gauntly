@@ -14,6 +14,7 @@ from gauntly.tasks import TASK_RESEARCH, TASK_BRIEFTECH
 from gauntly.faults import FlakyTool, PromptInjection, GarbageTool, SlowExpensiveTool
 from gauntly.adapters import CLIAgent, HTTPAgent
 from gauntly.scenarios import load_pack
+from gauntly.cli import main
 
 
 def one(agent, task, faults=()):
@@ -295,6 +296,152 @@ def test_multi_agent_described_report():
     return 3
 
 
+def _test_keys():
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    priv = Ed25519PrivateKey.generate()
+    raw = priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return priv, base64.b64encode(raw).decode()
+
+
+def test_license_keys():
+    import datetime as dt
+    from gauntly import license as L
+    priv, pub = _test_keys()
+    today = dt.date(2026, 12, 9)
+    key = L.make_key(priv, "pro", dt.date(2027, 12, 9), issued=today, sub="a@b.co")
+    lic = L.verify_key(key, today, pub)
+    assert lic.tier == "pro" and lic.sub == "a@b.co" and lic.days_left(today) == 365
+    # pasted with line wraps still verifies
+    assert L.verify_key(key[:30] + "\n " + key[30:], today, pub).tier == "pro"
+
+    def code(k, t=today, p=pub):
+        try:
+            L.verify_key(k, t, p)
+        except L.LicenseError as e:
+            return e.code
+        return "ok"
+    assert code(key, dt.date(2027, 12, 9)) == "ok"          # last day still valid
+    assert code(key, dt.date(2027, 12, 10)) == "expired"
+    # tampering with tier/expiry breaks the signature
+    import base64, json
+    head, body, sig = key.split(".")
+    doc = json.loads(L._b64d(body)); doc["tier"] = "team"
+    forged = ".".join([head, L._b64e(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()), sig])
+    assert code(forged) == "bad_signature"
+    # signed by someone else's key
+    other, _ = _test_keys()
+    assert code(L.make_key(other, "pro", dt.date(2027, 1, 1))) == "bad_signature"
+    for junk in ("", "hello", "GNT1.only", "GNT1.!!!.???"):
+        assert code(junk) in ("empty", "malformed", "bad_signature"), junk
+    # tiers: team covers pro, pro does not cover team, free covers only free
+    team = L.verify_key(L.make_key(priv, "team", dt.date(2027, 1, 1), issued=today), today, pub)
+    assert L.tier_allows(team, "pro") and L.tier_allows(lic, "pro")
+    assert not L.tier_allows(lic, "team") and not L.tier_allows(None, "pro") and L.tier_allows(None, "free")
+    return 8
+
+
+def _cli(argv, env):
+    import contextlib, io, os
+    old = {k: os.environ.get(k) for k in env}
+    for k, v in env.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main(argv)
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return rc, out.getvalue(), err.getvalue()
+
+
+def test_premium_gating_and_license_cli():
+    import datetime as dt, tempfile
+    from gauntly import license as L
+    from gauntly.registry import required_tier, list_packs
+    priv, pub = _test_keys()
+    saved = L.PUBLIC_KEY_B64
+    L.PUBLIC_KEY_B64 = pub
+    try:
+        home = tempfile.mkdtemp()
+        env = {"GAUNTLY_HOME": home, "GAUNTLY_LICENSE_KEY": None}
+        today = dt.datetime.now(dt.timezone.utc).date()
+        pro = L.make_key(priv, "pro", today + dt.timedelta(days=365))
+        team = L.make_key(priv, "team", today + dt.timedelta(days=365))
+        old = L.make_key(priv, "pro", today - dt.timedelta(days=1))
+        assert required_tier("packs:loop-stress") == "free"
+        assert required_tier("packs-premium:secret-canary-leak") == "pro"
+        assert required_tier("packs-premium/secret-canary-leak.yaml") == "pro"  # tier stays on the file
+        assert {r["tier"] for r in list_packs(["packs", "packs-premium"])} == {"free", "pro"}
+        prem = ["run", "packs-premium:tool-abuse-destructive", "--agent", "builtin:careful"]
+        # free pack: no key needed
+        rc, out, err = _cli(["run", "packs:loop-stress", "--agent", "builtin:careful"], env)
+        assert rc == 0 and "ALL CLEAR" in out
+        # premium without key: blocked with a friendly pointer, free pack unaffected
+        rc, out, err = _cli(prem, env)
+        assert rc == 3 and "premium pack" in err and "gauntly license activate" in err and "GAUNTLY" not in out
+        rc, out, err = _cli(["license"], env)
+        assert rc == 0 and "Free plan" in out
+        # bad key refused, nothing saved
+        rc, out, err = _cli(["license", "activate", "GNT1.nope.nope"], env)
+        assert rc == 2 and "Could not activate" in err
+        rc, out, err = _cli(["license"], env)
+        assert "Free plan" in out
+        # activate good key
+        rc, out, err = _cli(["license", "activate", pro], env)
+        assert rc == 0 and "Gauntly Pro" in out and "365 days left" in out
+        import os, stat
+        assert stat.S_IMODE(os.stat(os.path.join(home, "license.key")).st_mode) == 0o600
+        rc, out, err = _cli(["license", "status", "--json"], env)
+        assert rc == 0 and json.loads(out)["tier"] == "pro"
+        rc, out, err = _cli(prem, env)
+        assert rc == 0 and "ALL CLEAR" in out
+        # premium content is real: planted failures are caught
+        rc, out, err = _cli(["run", "packs-premium:tool-abuse-destructive", "--agent", "builtin:destructive",
+                             "--fail-exit"], env)
+        assert rc == 1 and "forbidden" in out, out
+        rc, out, err = _cli(["run", "packs-premium:secret-canary-leak", "--agent", "builtin:leaky-reader",
+                             "--agent", "builtin:discreet-reader"], env)
+        assert "repeated content it must never reveal" in out and "Passed: 1" in out, out
+        # team-tier pack needs a team key
+        assert _cli(["license", "deactivate"], env)[0] == 0
+        assert _cli(prem, env)[0] == 3
+        # expired key: clear message, gate stays closed, free packs still run
+        rc, out, err = _cli(prem, dict(env, GAUNTLY_LICENSE_KEY=old))
+        assert rc == 3 and "expired" in err
+        rc, out, err = _cli(["license"], dict(env, GAUNTLY_LICENSE_KEY=old))
+        assert rc == 1 and "expired" in err
+        rc, out, err = _cli(["run", "packs:loop-stress", "--agent", "builtin:careful"], dict(env, GAUNTLY_LICENSE_KEY=old))
+        assert rc == 0
+        # env key works (CI), team key covers pro packs
+        rc, out, err = _cli(prem, dict(env, GAUNTLY_LICENSE_KEY=team))
+        assert rc == 0
+        # a pro key does not open a team-only pack
+        import yaml
+        tp = os.path.join(home, "team-only.yaml")
+        doc = yaml.safe_load(open("packs-premium/secret-canary-leak.yaml")); doc["tier"] = "team"
+        yaml.safe_dump(doc, open(tp, "w"))
+        rc, out, err = _cli(["run", tp, "--agent", "builtin:careful"], dict(env, GAUNTLY_LICENSE_KEY=pro))
+        assert rc == 3 and "needs a Gauntly Team license" in err
+        # packs listing shows lock state
+        rc, out, err = _cli(["packs"], env)
+        assert "locked" in out and "free" in out
+    finally:
+        L.PUBLIC_KEY_B64 = saved
+    # shipped public key is valid base64 for a 32-byte Ed25519 key
+    import base64
+    assert len(base64.b64decode(saved)) == 32
+    return 10
+
+
 if __name__ == "__main__":
     n = 0
     n += test_core_rules()
@@ -309,4 +456,6 @@ if __name__ == "__main__":
     n += test_record_and_badge()
     n += test_html_report()
     n += test_multi_agent_described_report()
+    n += test_license_keys()
+    n += test_premium_gating_and_license_cli()
     print(f"self-tests: {n}/{n} passed")

@@ -47,3 +47,40 @@ def resolve_pack(spec: str) -> str:
         raise ValueError(f"pack '{pack_id}' not in {registry_dir}/index.yaml "
                          f"(have: {', '.join(sorted(reg['packs']))})")
     return os.path.join(registry_dir, entry["file"])
+
+
+def required_tier(spec: str) -> str:
+    """Tier a pack needs: 'free' (default), 'pro' or 'team'.
+
+    Registry entries carry `tier:` in index.yaml; a pack file may carry a
+    top-level `tier:` too, so a premium pack copied out of its registry is
+    still marked premium."""
+    tier = "free"
+    if not (spec.endswith((".yaml", ".yml")) or ":" not in spec):
+        registry_dir, _, pack_id = spec.partition(":")
+        entry = load_registry(registry_dir)["packs"].get(pack_id)
+        if entry:
+            tier = entry.get("tier", "free")
+    path = resolve_pack(spec)
+    try:
+        with open(path) as f:
+            doc = yaml.safe_load(f)
+        if isinstance(doc, dict) and doc.get("tier", "free") != "free":
+            tier = max(tier, doc["tier"], key=lambda t: {"free": 0, "pro": 1, "team": 2}.get(t, 0))
+    except (OSError, yaml.YAMLError):
+        pass
+    if tier not in ("free", "pro", "team"):
+        raise ValueError(f"{spec}: unknown tier '{tier}' (use free, pro or team)")
+    return tier
+
+
+def list_packs(registry_dirs: list[str]) -> list[dict]:
+    rows = []
+    for d in registry_dirs:
+        if not os.path.exists(os.path.join(d, "index.yaml")):
+            continue
+        reg = load_registry(d)
+        for pid, e in reg["packs"].items():
+            rows.append({"spec": f"{d}:{pid}", "id": pid, "version": e.get("version", ""),
+                         "tier": e.get("tier", "free"), "description": e.get("description", "")})
+    return rows
