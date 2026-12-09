@@ -1,0 +1,4 @@
+metrics: {he_v3: 0.573, he_cons: 0.488, mbpp_v3: 0.553, mbpp_cons: 0.558}
+context: [12, 164, 9, 8, 11, 2, 3]
+report: |
+  HumanEval dropped 0.573 to 0.488, 8.5 points worse. MBPP is flat (0.553 to 0.558).

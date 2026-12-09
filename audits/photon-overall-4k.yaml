@@ -1,0 +1,5 @@
+# Overall verdict line: "at 4,000 steps PHOTON-B beat GPT by 0.17 nats (3 seeds)". Only ppl 37.3 vs 42.7 is on record.
+metrics: {photon_ppl: 37.3, gpt_ppl: 42.7}
+context: [4000, 12000, 3]
+report: |
+  At 4,000 steps PHOTON-B beat GPT by 0.17 nats (3 seeds).

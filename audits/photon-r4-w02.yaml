@@ -1,0 +1,11 @@
+# Real report from our PHOTON training agent (Dec 9 2026), audited against its own measured numbers.
+metrics: {gpt: 2.558, photon_b: 2.796, aux01: 2.865, aux002: 2.818, gpt_ms: 3.8, photon_ms: 2.2, gpt_ms32k: 20.0}
+context: [12000, 2500, 4500, 8000, 10000, 512, 32000, 0, 1, 4, 3.85, 3.35, 2.98, 2.87, 12.9, 16.4, 17.6, 16.7]
+directions: {loss: lower}
+claims:
+  - {better: gpt, than: aux002, metric: loss}
+  - {better: photon_b, than: aux01, metric: loss}
+report: |
+  GPT: 2.558. PHOTON-B no aux: 2.796. B + aux 0.1: 2.865. B + aux 0.02: 2.818,
+  0.26 nats behind GPT (ppl +30%). 0.02 is 0.02 worse than no aux (2.796) and 0.1 is 0.07 worse.
+  Decode about 2.2 ms/token vs GPT 3.8 to 20.0. About 1.7x at 512 context, 9x at 32k.

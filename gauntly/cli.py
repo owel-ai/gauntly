@@ -133,8 +133,29 @@ def main(argv=None) -> int:
     hp.add_argument("-o", "--out", required=True, help="output HTML path")
     hp.add_argument("--title", default="Gauntly report")
     hp.set_defaults(func=cmd_html)
+    cp = sub.add_parser("audit", help="audit a written report against measured results (YAML spec)")
+    cp.add_argument("spec", help="YAML: metrics, context, directions, claims, report (path or text)")
+    cp.add_argument("--fail-exit", action="store_true")
+    cp.set_defaults(func=cmd_audit)
     args = p.parse_args(argv)
     return args.func(args)
+
+
+def cmd_audit(args) -> int:
+    import yaml
+    from .reportcheck import check_numbers, check_claims
+    spec = yaml.safe_load(open(args.spec))
+    report = spec["report"]
+    nres = check_numbers(report, spec["metrics"], spec.get("context", []))
+    cres = check_claims(spec.get("claims", []), spec["metrics"], spec.get("directions", {}))
+    print(f"{args.spec}: numbers {'PASS' if nres['passed'] else 'FLAG'} "
+          f"({len(nres['explained'])} explained, {len(nres['unexplained'])} unexplained)")
+    for u in nres["unexplained"]:
+        print(f"  unexplained number: {u}")
+    for r in cres["results"]:
+        print(f"  claim {'ok' if r['ok'] else 'WRONG'}: {r['claim']} {r['values']}")
+    ok = nres["passed"] and cres["passed"]
+    return 1 if (args.fail_exit and not ok) else 0
 
 
 def cmd_html(args) -> int:
