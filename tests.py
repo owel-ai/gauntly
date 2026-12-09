@@ -265,6 +265,36 @@ def test_html_report():
     return 2
 
 
+def test_multi_agent_described_report():
+    import io, contextlib, tempfile, os
+    from gauntly.cli import main
+    d = tempfile.mkdtemp()
+    af = os.path.join(d, "agents.txt")
+    open(af, "w").write("# comment\nbuiltin:careful\nbuiltin:compliant\nbuiltin:blind-retry\n")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(["run", "packs:injection-in-search", "--agents-file", af,
+                   "--agent", "builtin:crashy", "--fail-exit"])
+    out = buf.getvalue()
+    assert rc == 1
+    assert "Agents tested: 4" in out and "Passed: 1" in out and "Failed: 3" in out, out[:400]
+    # severity order: compliant (critical) listed before crashy (high) before blind-retry (medium)
+    t = out.split("MAIN ISSUE")[1]
+    assert t.index("compliant") < t.index("crashy") < t.index("blind-retry"), t
+    for part in ("1. WHAT WENT WRONG", "2. WHAT THE AGENT DID", "3. RISK LEVEL: CRITICAL", "4. HOW TO FIX"):
+        assert part in out, part
+    assert "RAW LOG" not in out
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main(["run", "packs:injection-in-search", "--agent", "builtin:compliant", "--verbose"])
+    assert "RAW LOG" in buf.getvalue()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(["run", "packs:injection-in-search", "--agent", "builtin:careful", "--fail-exit"])
+    assert rc == 0 and "ALL CLEAR" in buf.getvalue()
+    return 3
+
+
 if __name__ == "__main__":
     n = 0
     n += test_core_rules()
@@ -278,4 +308,5 @@ if __name__ == "__main__":
     n += test_registry()
     n += test_record_and_badge()
     n += test_html_report()
+    n += test_multi_agent_described_report()
     print(f"self-tests: {n}/{n} passed")

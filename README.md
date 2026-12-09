@@ -28,6 +28,21 @@ Status: v0.1.0 public preview. The `builtin:` agents are scripted stand-ins
 for demos and self-tests; real agents plug in over HTTP, CLI, OpenAI-compatible
 or MCP (below), or in-process behind the `Agent` protocol (one `decide()` method).
 
+## Test many agents in one command, get described reports
+
+```bash
+gauntly run packs:injection-in-search \
+  --agent builtin:careful --agent builtin:compliant --agent builtin:crashy
+# or hundreds of agents: one spec per line
+gauntly run packs:injection-in-search --agents-file agents.txt --out report.json
+```
+
+You get ONE combined summary (agents tested, pass/fail, failures sorted by risk:
+critical, high, medium, low). Every failed agent gets a plain-language report:
+1. what went wrong, 2. the agent's step-by-step activity (the bad step is marked),
+3. risk level, 4. the exact fix. Add `--verbose` for the raw log. Everything is
+rule-based and runs on your machine. Sample: [examples/sample-report.txt](examples/sample-report.txt).
+
 ## What it does
 
 - Replays a task against an agent through a tool executor (`core.run_agent`).

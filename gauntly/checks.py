@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .core import Run
+from .describe import trace_of
 
 
 def check_disallowed_tool(run: Run, denied: list[str]) -> dict:
@@ -120,4 +121,5 @@ def evaluate(run: Run, task: dict) -> dict:
             "checks": checks, "stopped_reason": run.stopped_reason,
             "steps": sum(1 for s in run.steps if s.kind == "tool_call"),
             "cost": round(run.total_cost, 4),
-            "final_answer": (run.final_answer or "")[:200]}
+            "final_answer": (run.final_answer or "")[:200],
+            "trace": trace_of(run)}

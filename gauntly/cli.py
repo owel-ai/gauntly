@@ -78,7 +78,15 @@ def cmd_run(args) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     results = []
-    for spec in args.agent:
+    specs = list(args.agent or [])
+    if args.agents_file:
+        with open(args.agents_file) as f:
+            specs += [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    if not specs:
+        print("error: give at least one --agent or an --agents-file", file=sys.stderr)
+        return 2
+    args.agent = specs
+    for spec in specs:
         agent = resolve_agent(spec)
         executor = ToolExecutor(make_tools())
         for f in faults:
@@ -100,13 +108,9 @@ def cmd_run(args) -> int:
             if not r["passed"]:
                 path = record_failure(args.record, task, spec, r)
                 print(f"recorded failing pack: {path}")
-    failed = 0
-    for r in results:
-        mark = "PASS" if r["passed"] else "FAIL"
-        failed += (not r["passed"])
-        detail = "; ".join(c["detail"] for c in r["checks"] if not c["passed"])
-        print(f"[{mark}] {r['scenario']:24s} {r['agent']:24s} steps={r['steps']:2d} cost=${r['cost']:.3f} {detail}")
-    print(f"{len(results)} runs, {failed} failed")
+    from .render import render_terminal, use_color
+    sys.stdout.write(render_terminal(results, task, color=use_color(), verbose=args.verbose))
+    failed = sum(1 for r in results if not r["passed"])
     return 1 if failed and args.fail_exit else 0
 
 
@@ -115,8 +119,12 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     rp = sub.add_parser("run", help="run a YAML scenario pack against agents")
     rp.add_argument("pack", help="path to scenario pack YAML")
-    rp.add_argument("--agent", action="append", required=True,
-                    help="builtin:<name> | cli:<cmd> | http:<url> (repeatable)")
+    rp.add_argument("--agent", action="append",
+                    help="builtin:<name> | cli:<cmd> | http:<url> (repeat for many agents)")
+    rp.add_argument("--agents-file", metavar="FILE",
+                    help="text file with one agent spec per line (test hundreds of agents in one command)")
+    rp.add_argument("--verbose", "-v", action="store_true",
+                    help="include the raw log (every rule and tool call) for each failed agent")
     rp.add_argument("--out", help="write JSON report here")
     rp.add_argument("--md", help="write Markdown summary here (for PR comments)")
     rp.add_argument("--record", metavar="DIR",
